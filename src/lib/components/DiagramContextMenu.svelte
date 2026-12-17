@@ -142,7 +142,7 @@
       heading: 'Download',
       items: [
         {
-          action: () => saveAs('png', downloadPNG),
+          action: () => saveAs('png', (fileName, sink) => downloadPNG(fileName, undefined, sink)),
           disabled: hasError,
           event: 'downloadPNG',
           icon: PNGFileIcon,

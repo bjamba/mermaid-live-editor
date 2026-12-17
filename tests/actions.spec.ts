@@ -1,5 +1,8 @@
 import { TID } from '#lib/constants.ts';
-import { expect, test } from './test';
+import { expect, test, type FilePickerProbe } from './test';
+
+// The Actions panel (with its File name row) is tall; leave the editor room to type in.
+test.use({ viewport: { width: 1280, height: 900 } });
 
 test.describe('Check actions', () => {
   test.beforeEach(async ({ editPage }) => {
@@ -30,6 +33,22 @@ test.describe('Check actions', () => {
   test('should let the user rename the mmd file before download', async ({ editPage }) => {
     const { name } = await editPage.downloadMMD('api-v2-design.mmd');
     expect(name).toBe('api-v2-design.mmd');
+  });
+
+  test('should offer the name you chose for later downloads', async ({ editPage, page }) => {
+    await editPage.downloadMMD('api-v2');
+
+    await page.getByTestId(TID.downloadMMD).click();
+    await expect(page.getByTestId('file-name-input')).toHaveValue('api-v2.mmd');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    // The name carries over to the other formats too.
+    await page.getByTestId(TID.downloadSVG).click();
+    await expect(page.getByTestId('file-name-input')).toHaveValue('api-v2.svg');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    const { name } = await editPage.downloadMMD();
+    expect(name).toBe('api-v2.mmd');
   });
 
   test('should cancel the download when the file name prompt is dismissed', async ({ page }) => {
@@ -67,5 +86,80 @@ test.describe('Check actions', () => {
     // Verify files are actually different
     expect(firstPngSize).not.toBe(secondPngSize);
     expect(erDiagram).not.toContain('Christmas');
+  });
+
+  test('should show the opened file name before saving and start the prompt from it', async ({
+    editPage,
+    page
+  }) => {
+    await editPage.openFile(
+      page.getByTestId(TID.openFileButton),
+      'my-design.mmd',
+      'graph LR\n  Opened --> File'
+    );
+    await expect(page.getByTestId('file-name-field')).toHaveValue('my-design');
+
+    await page.getByTestId(TID.downloadMMD).click();
+    await expect(page.getByTestId('file-name-input')).toHaveValue('my-design.mmd');
+  });
+
+  test('should save under the name typed in the File name field', async ({ editPage, page }) => {
+    await page.getByTestId('file-name-field').fill('typed-first');
+    const { name } = await editPage.downloadMMD();
+    expect(name).toBe('typed-first.mmd');
+  });
+});
+
+test.describe('Native save dialog', () => {
+  test.use({ fakeFilePicker: true });
+
+  const probe = (page: import('@playwright/test').Page) =>
+    page.evaluate(() => {
+      const { picked, writes } = window as unknown as FilePickerProbe;
+      return { picked, writes };
+    });
+
+  test.beforeEach(async ({ editPage }) => {
+    await editPage.toggleActions();
+  });
+
+  test('should open the native dialog with the File name field instead of the prompt', async ({
+    page
+  }) => {
+    let downloads = 0;
+    page.on('download', () => downloads++);
+    await page.getByTestId('file-name-field').fill('api-v2');
+    await page.getByTestId(TID.downloadMMD).click();
+
+    await expect(page.getByText('Saved api-v2.mmd')).toBeVisible();
+    await expect(page.getByTestId('file-name-input')).toBeHidden();
+    const { picked, writes } = await probe(page);
+    expect(picked).toEqual(['api-v2.mmd']);
+    expect(writes[0]).toContain('A[Christmas] -->|Get money| B(Go shopping)');
+    expect(downloads).toBe(0);
+  });
+
+  test('should open the dialog every time unless overwrite is on', async ({ page }) => {
+    await page.getByTestId('file-name-field').fill('again');
+    await page.getByTestId(TID.downloadMMD).click();
+    await expect(page.getByText('Saved again.mmd')).toBeVisible();
+    await page.getByTestId(TID.downloadMMD).click();
+    await expect.poll(async () => (await probe(page)).writes.length).toBe(2);
+    expect((await probe(page)).picked).toEqual(['again.mmd', 'again.mmd']);
+  });
+
+  test('should save over the same file without the dialog when overwrite is on', async ({
+    page
+  }) => {
+    await page.getByTestId('file-name-field').fill('api-v2');
+    await page.getByTestId('overwrite-switch').click();
+    await page.getByTestId(TID.downloadMMD).click();
+    await expect(page.getByText('Saved api-v2.mmd')).toBeVisible();
+    await page.getByTestId(TID.downloadMMD).click();
+    await expect.poll(async () => (await probe(page)).writes.length).toBe(2);
+
+    const { picked, writes } = await probe(page);
+    expect(picked).toEqual(['api-v2.mmd']);
+    expect(writes[1]).toBe(writes[0]);
   });
 });

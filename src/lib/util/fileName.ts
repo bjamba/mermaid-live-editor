@@ -9,6 +9,15 @@ const INVALID_FILE_NAME_CHARS = /[\\/:*?"<>|]/g;
 export const defaultFileBaseName = (): string =>
   `mermaid-diagram-${dayjs().format('YYYY-MM-DD-HHmmss')}`;
 
+/** The name of a file without its last extension, e.g. `design.mmd` becomes `design`. */
+export const baseNameOf = (fileName: string): string => fileName.replace(/\.[^./]+$/, '');
+
+/** Removes a trailing `.${extension}` (any case), leaving the name the user chose. */
+export const stripExtension = (fileName: string, extension: FileExtension): string => {
+  const suffix = `.${extension}`;
+  return fileName.toLowerCase().endsWith(suffix) ? fileName.slice(0, -suffix.length) : fileName;
+};
+
 /**
  * Turns the name a user typed into a safe file name that ends in `.${extension}`.
  * A blank name falls back to `defaultBase`, and the extension is only added once.
@@ -20,7 +29,5 @@ export const toFileName = (
 ): string => {
   const cleaned = input.trim().replaceAll(INVALID_FILE_NAME_CHARS, '-').replace(/^\.+/, '').trim();
   const base = cleaned || defaultBase;
-  const suffix = `.${extension}`;
-  const stem = base.toLowerCase().endsWith(suffix) ? base.slice(0, -suffix.length) : base;
-  return `${stem}${suffix}`;
+  return `${stripExtension(base, extension)}.${extension}`;
 };

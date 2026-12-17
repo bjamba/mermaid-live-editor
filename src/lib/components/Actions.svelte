@@ -5,11 +5,13 @@
   import ExternalLinkWrapper from '#lib/components/ExternalLinkWrapper.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
+  import { Switch } from '#lib/components/ui/switch/index.js';
   import { Separator } from '#lib/components/ui/separator/index.js';
   import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
   import { TID } from '#lib/constants.js';
   import { pickDiagramFile } from '#lib/util/diagramFile.js';
-  import { saveAs } from '#lib/util/fileNameDialog.svelte.js';
+  import { lastFileBaseName, overwriteInPlace, saveAs } from '#lib/util/fileNameDialog.svelte.js';
+  import { canOverwriteFiles } from '#lib/util/fileSave.js';
   import { getDomain } from '#lib/util/util.js';
   import { browser } from '$app/env';
   import {
@@ -27,6 +29,8 @@
   import ExternalLinkIcon from '~icons/material-symbols/open-in-new-rounded';
   import WidthIcon from '~icons/material-symbols/width-rounded';
 
+  const overwriteAvailable = canOverwriteFiles();
+
   const imageSize = () => ({ mode: imageSizeMode, size: imageSizeValue });
 
   const onCopyClipboard = async () => {
@@ -35,7 +39,7 @@
   };
 
   const onDownloadPNG = async () => {
-    const saved = await saveAs('png', (fileName) => downloadPNG(fileName, imageSize()));
+    const saved = await saveAs('png', (fileName, sink) => downloadPNG(fileName, imageSize(), sink));
     if (saved) {
       logEvent('download', {
         type: 'png'
@@ -102,6 +106,33 @@
 
 <Card title="Actions" isStackable icon={{ component: DownloadIcon, class: 'rotate-180' }}>
   <div class="flex min-w-fit flex-col gap-2 p-2">
+    <div class="flex w-full items-center gap-2 whitespace-nowrap">
+      <label for="file-name-field">File name</label>
+      <Input
+        id="file-name-field"
+        data-testid="file-name-field"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="mermaid-diagram-..."
+        title={overwriteAvailable
+          ? 'Filled in from the file you open or save. Saving opens a dialog to choose where it goes.'
+          : 'Filled in from the file you open or save. You can rename it before it downloads.'}
+        value={lastFileBaseName.value}
+        oninput={(event) => (lastFileBaseName.value = event.currentTarget.value)} />
+    </div>
+    {#if overwriteAvailable}
+      <div
+        class="flex items-center justify-between gap-2 whitespace-nowrap"
+        title="Saving again under this name skips the dialog and replaces the file.">
+        <label for="overwrite-switch">Save over the same file</label>
+        <Switch
+          id="overwrite-switch"
+          data-testid="overwrite-switch"
+          checked={overwriteInPlace.value}
+          onCheckedChange={(checked) => (overwriteInPlace.value = checked)} />
+      </div>
+    {/if}
+    <Separator />
     <div class="flex w-full items-center gap-2 py-2 whitespace-nowrap">
       PNG size
       <ToggleGroup.Root

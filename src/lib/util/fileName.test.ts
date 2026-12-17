@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { toFileName } from './fileName';
+import { baseNameOf, stripExtension, toFileName } from './fileName';
 
 const base = 'mermaid-diagram-2026-12-17-083000';
+
+describe('baseNameOf', () => {
+  it('drops only the last extension', () => {
+    expect(baseNameOf('design.mmd')).toBe('design');
+    expect(baseNameOf('api.v2.mermaid')).toBe('api.v2');
+  });
+
+  it('leaves names without an extension alone', () => {
+    expect(baseNameOf('design')).toBe('design');
+  });
+});
+
+describe('stripExtension', () => {
+  it('removes the matching extension in any case', () => {
+    expect(stripExtension('api-v2.mmd', 'mmd')).toBe('api-v2');
+    expect(stripExtension('api-v2.MMD', 'mmd')).toBe('api-v2');
+  });
+
+  it('leaves other names alone', () => {
+    expect(stripExtension('api-v2', 'mmd')).toBe('api-v2');
+    expect(stripExtension('api-v2.svg', 'mmd')).toBe('api-v2.svg');
+  });
+});
 
 describe('toFileName', () => {
   it('adds the extension to a plain name', () => {

@@ -1,11 +1,11 @@
-import { triggerDownload } from '#lib/util/browserFile.js';
+import { downloadSink, type FileSink } from '#lib/util/fileSave.js';
 import {
   inputState,
   updateCodeStore,
   validatedState,
   waitForRender
 } from '#lib/util/state.svelte.js';
-import { toBase64 } from 'js-base64';
+import { fromBase64, toBase64 } from 'js-base64';
 
 export type ImageSizeMode = 'auto' | 'width' | 'height';
 export interface ImageSize {
@@ -150,15 +150,18 @@ const exportImage = async (exporter: Exporter, { mode, size }: ImageSize) => {
 };
 
 const downloadImage =
-  (fileName: string): Exporter =>
+  (fileName: string, sink: FileSink): Exporter =>
   (context, image) => {
     return () => {
       const { canvas } = context;
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      triggerDownload(
-        fileName,
-        canvas.toDataURL('image/png').replace('image/png', 'image/octet-stream')
-      );
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          console.error('Could not create the PNG: blob is empty');
+          return;
+        }
+        void sink(fileName, blob);
+      }, 'image/png');
     };
   };
 
@@ -189,15 +192,16 @@ export const isClipboardAvailable = (): boolean =>
 export const copyPNG = (size: ImageSize = { mode: 'auto', size: 0 }) =>
   exportImage(clipboardCopy, size);
 
-export const downloadPNG = (fileName: string, size: ImageSize = { mode: 'auto', size: 0 }) =>
-  exportImage(downloadImage(fileName), size);
+export const downloadPNG = (
+  fileName: string,
+  size: ImageSize = { mode: 'auto', size: 0 },
+  sink: FileSink = downloadSink
+) => exportImage(downloadImage(fileName, sink), size);
 
 // The diagram source, as the .mmd file mermaid's CLI and editor plugins use.
 // Reads the input state so it never lags behind what the editor shows.
-export const downloadMMD = (fileName: string) => {
-  triggerDownload(fileName, `data:text/plain;charset=utf-8,${encodeURIComponent(inputState.code)}`);
-};
+export const downloadMMD = (fileName: string, sink: FileSink = downloadSink) =>
+  sink(fileName, new Blob([inputState.code], { type: 'text/plain;charset=utf-8' }));
 
-export const downloadSVG = (fileName: string) => {
-  triggerDownload(fileName, `data:image/svg+xml;base64,${getBase64SVG()}`);
-};
+export const downloadSVG = (fileName: string, sink: FileSink = downloadSink) =>
+  sink(fileName, new Blob([fromBase64(getBase64SVG())], { type: 'image/svg+xml' }));

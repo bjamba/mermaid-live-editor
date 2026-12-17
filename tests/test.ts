@@ -173,8 +173,43 @@ export class EditorPage {
   }
 }
 
-export const test = base.extend<{ editPage: EditorPage }>({
-  editPage: async ({ page }, use) => {
+export interface FilePickerProbe {
+  /** Names the native "Save as" dialog was opened with. */
+  picked: string[];
+  /** Contents written to files chosen in it. */
+  writes: string[];
+}
+
+export const test = base.extend<{ editPage: EditorPage; fakeFilePicker: boolean }>({
+  // Headless Chromium has a native "Save as" dialog that cannot be driven. By default it is
+  // removed, which exercises the name prompt and download that other browsers get. Tests set
+  // this to swap in a stand-in that records what would have been saved.
+  fakeFilePicker: [false, { option: true }],
+  editPage: async ({ page, fakeFilePicker }, use) => {
+    await page.addInitScript((fake) => {
+      const probe = window as unknown as Partial<FilePickerProbe> & {
+        showSaveFilePicker?: (options: { suggestedName: string }) => Promise<unknown>;
+      };
+      if (!fake) {
+        delete probe.showSaveFilePicker;
+        return;
+      }
+      probe.picked = [];
+      probe.writes = [];
+      probe.showSaveFilePicker = ({ suggestedName }) => {
+        probe.picked?.push(suggestedName);
+        return Promise.resolve({
+          name: suggestedName,
+          createWritable: () =>
+            Promise.resolve({
+              write: async (blob: Blob) => {
+                probe.writes?.push(await blob.text());
+              },
+              close: () => Promise.resolve()
+            })
+        });
+      };
+    }, fakeFilePicker);
     // Dismiss the editor chooser modal so it doesn't block interactions
     await page.addInitScript((key) => {
       window.localStorage.setItem(key, 'true');
