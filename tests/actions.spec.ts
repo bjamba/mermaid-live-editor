@@ -27,6 +27,19 @@ test.describe('Check actions', () => {
     expect(content).toContain('A[Christmas] -->|Get money| B(Go shopping)');
   });
 
+  test('should let the user rename the mmd file before download', async ({ editPage }) => {
+    const { name } = await editPage.downloadMMD('api-v2-design.mmd');
+    expect(name).toBe('api-v2-design.mmd');
+  });
+
+  test('should cancel the download when the file name prompt is dismissed', async ({ page }) => {
+    await page.getByTestId(TID.downloadMMD).click();
+    const dialog = page.getByRole('dialog', { name: /^Save \.mmd file$/ });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   test('should open a local mmd file into the editor', async ({ editPage, page }) => {
     await editPage.openFile(
       page.getByTestId(TID.openFileButton),

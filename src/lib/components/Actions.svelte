@@ -9,6 +9,7 @@
   import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
   import { TID } from '#lib/constants.js';
   import { pickDiagramFile } from '#lib/util/diagramFile.js';
+  import { saveAs } from '#lib/util/fileNameDialog.svelte.js';
   import { getDomain } from '#lib/util/util.js';
   import { browser } from '$app/env';
   import {
@@ -34,24 +35,30 @@
   };
 
   const onDownloadPNG = async () => {
-    await downloadPNG(imageSize());
-    logEvent('download', {
-      type: 'png'
-    });
+    const saved = await saveAs('png', (fileName) => downloadPNG(fileName, imageSize()));
+    if (saved) {
+      logEvent('download', {
+        type: 'png'
+      });
+    }
   };
 
-  const onDownloadSVG = () => {
-    downloadSVG();
-    logEvent('download', {
-      type: 'svg'
-    });
+  const onDownloadSVG = async () => {
+    const saved = await saveAs('svg', downloadSVG);
+    if (saved) {
+      logEvent('download', {
+        type: 'svg'
+      });
+    }
   };
 
-  const onDownloadMMD = () => {
-    downloadMMD();
-    logEvent('download', {
-      type: 'mmd'
-    });
+  const onDownloadMMD = async () => {
+    const saved = await saveAs('mmd', downloadMMD);
+    if (saved) {
+      logEvent('download', {
+        type: 'mmd'
+      });
+    }
   };
 
   let gistURL = $state('');

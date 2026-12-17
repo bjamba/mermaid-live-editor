@@ -154,6 +154,7 @@ test('keeps navigation out of exported SVG', async ({ editPage, page }) => {
   await editPage.toggleActions();
   const pending = page.waitForEvent('download');
   await page.getByTestId(TID.downloadSVG).click();
+  await editPage.confirmFileName();
   const download = await pending;
   const svg = readFileSync(await download.path(), 'utf8');
   expect(svg).toContain('Christmas');

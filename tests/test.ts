@@ -57,15 +57,25 @@ export class EditorPage {
     await this.page.getByText('Sample Diagrams', { exact: true }).click();
   }
 
+  /** Fills in the save-as prompt that appears before a download starts, then confirms it. */
+  async confirmFileName(name?: string) {
+    const dialog = this.page.getByRole('dialog', { name: /^Save \.\w+ file$/ });
+    await expect(dialog).toBeVisible();
+    if (name) await dialog.getByTestId('file-name-input').fill(name);
+    await dialog.getByTestId('file-name-save').click();
+  }
+
   async checkAndDownloadPNG(expectedSize: number) {
     const downloadPNGPromise = verifyFileSizeGreaterThan(this.page, 'diagram', 'png', expectedSize);
     await this.page.getByTestId(TID.downloadPNG).click();
+    await this.confirmFileName();
     return await downloadPNGPromise;
   }
 
-  async downloadSVG(button = this.page.getByTestId(TID.downloadSVG)) {
+  async downloadSVG(button = this.page.getByTestId(TID.downloadSVG), name?: string) {
     const pending = this.page.waitForEvent('download');
     await button.click();
+    await this.confirmFileName(name);
     const download = await pending;
     expect(download.suggestedFilename()).toMatch(/\.svg$/);
     const svg = readFileSync(await download.path(), 'utf8');
@@ -79,9 +89,10 @@ export class EditorPage {
   }
 
   /** Downloads the diagram code as a .mmd file and returns its name and contents. */
-  async downloadMMD() {
+  async downloadMMD(name?: string) {
     const downloadPromise = this.page.waitForEvent('download');
     await this.page.getByTestId(TID.downloadMMD).click();
+    await this.confirmFileName(name);
     const download = await downloadPromise;
     const path = await download.path();
     return { content: readFileSync(path, 'utf8'), name: download.suggestedFilename() };

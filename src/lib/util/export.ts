@@ -5,7 +5,6 @@ import {
   validatedState,
   waitForRender
 } from '#lib/util/state.svelte.js';
-import dayjs from 'dayjs';
 import { toBase64 } from 'js-base64';
 
 export type ImageSizeMode = 'auto' | 'width' | 'height';
@@ -14,9 +13,6 @@ export interface ImageSize {
   size: number;
 }
 type Exporter = (context: CanvasRenderingContext2D, image: HTMLImageElement) => () => void;
-
-const getFileName = (extension: string) =>
-  `mermaid-diagram-${dayjs().format('YYYY-MM-DD-HHmmss')}.${extension}`;
 
 /**
  * Fix text clipping in exported SVG for hand-drawn (rough) mode.
@@ -153,16 +149,18 @@ const exportImage = async (exporter: Exporter, { mode, size }: ImageSize) => {
   }
 };
 
-const downloadImage: Exporter = (context, image) => {
-  return () => {
-    const { canvas } = context;
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    triggerDownload(
-      getFileName('png'),
-      canvas.toDataURL('image/png').replace('image/png', 'image/octet-stream')
-    );
+const downloadImage =
+  (fileName: string): Exporter =>
+  (context, image) => {
+    return () => {
+      const { canvas } = context;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      triggerDownload(
+        fileName,
+        canvas.toDataURL('image/png').replace('image/png', 'image/octet-stream')
+      );
+    };
   };
-};
 
 const clipboardCopy: Exporter = (context, image) => {
   return () => {
@@ -191,18 +189,15 @@ export const isClipboardAvailable = (): boolean =>
 export const copyPNG = (size: ImageSize = { mode: 'auto', size: 0 }) =>
   exportImage(clipboardCopy, size);
 
-export const downloadPNG = (size: ImageSize = { mode: 'auto', size: 0 }) =>
-  exportImage(downloadImage, size);
+export const downloadPNG = (fileName: string, size: ImageSize = { mode: 'auto', size: 0 }) =>
+  exportImage(downloadImage(fileName), size);
 
 // The diagram source, as the .mmd file mermaid's CLI and editor plugins use.
 // Reads the input state so it never lags behind what the editor shows.
-export const downloadMMD = () => {
-  triggerDownload(
-    getFileName('mmd'),
-    `data:text/plain;charset=utf-8,${encodeURIComponent(inputState.code)}`
-  );
+export const downloadMMD = (fileName: string) => {
+  triggerDownload(fileName, `data:text/plain;charset=utf-8,${encodeURIComponent(inputState.code)}`);
 };
 
-export const downloadSVG = () => {
-  triggerDownload(getFileName('svg'), `data:image/svg+xml;base64,${getBase64SVG()}`);
+export const downloadSVG = (fileName: string) => {
+  triggerDownload(fileName, `data:image/svg+xml;base64,${getBase64SVG()}`);
 };

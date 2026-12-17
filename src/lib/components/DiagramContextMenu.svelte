@@ -7,6 +7,7 @@
     downloadSVG,
     isClipboardAvailable
   } from '#lib/util/export.js';
+  import { saveAs } from '#lib/util/fileNameDialog.svelte.js';
   import { notify } from '#lib/util/notify.js';
   import type { PanZoomState } from '#lib/util/panZoom.js';
   import { getSourceLink } from '#lib/util/sourceLink.svelte.js';
@@ -141,7 +142,7 @@
       heading: 'Download',
       items: [
         {
-          action: downloadPNG,
+          action: () => saveAs('png', downloadPNG),
           disabled: hasError,
           event: 'downloadPNG',
           icon: PNGFileIcon,
@@ -149,14 +150,14 @@
           testId: TID.contextMenuDownloadPNG
         },
         {
-          action: downloadMMD,
+          action: () => saveAs('mmd', downloadMMD),
           event: 'downloadMMD',
           icon: MMDFileIcon,
           label: 'MMD',
           testId: TID.contextMenuDownloadMMD
         },
         {
-          action: downloadSVG,
+          action: () => saveAs('svg', downloadSVG),
           disabled: hasError,
           event: 'downloadSVG',
           icon: SVGFileIcon,

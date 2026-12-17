@@ -36,9 +36,10 @@ test.describe('Diagram context menu', () => {
     expect(text).toContain('Christmas');
   });
 
-  test('downloads mmd', async ({ page }) => {
+  test('downloads mmd', async ({ editPage, page }) => {
     const downloadPromise = page.waitForEvent('download');
     await page.getByTestId(TID.contextMenuDownloadMMD).click();
+    await editPage.confirmFileName();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.mmd$/);
     expect(readFileSync(await download.path(), 'utf8')).toContain('flowchart');

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FileNameDialog from '#lib/components/FileNameDialog.svelte';
   import { Toaster } from '#lib/components/ui/sonner/index.js';
   import { loadingState } from '#lib/util/loading.svelte.js';
   import { toggleDarkTheme } from '#lib/util/state.svelte.js';
@@ -39,6 +40,7 @@
 
 <ModeWatcher />
 <Toaster />
+<FileNameDialog />
 
 <main class="h-dvh">
   {@render children()}
